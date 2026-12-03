@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { SONG_TITLE } from "../lib/audio";
 import { type CardParams, NEW_YEAR_MS } from "../lib/card";
+import { useSound } from "../lib/sound";
 import { cn } from "../utils/cn";
 import Countdown from "./Countdown";
+import Fireworks from "./Fireworks";
 import Garland from "./Garland";
+import MusicButton from "./MusicButton";
 import Postcard from "./Postcard";
 import Snow from "./Snow";
 
@@ -53,10 +57,27 @@ export default function Hero({ params }: { params: CardParams }) {
   const [flipped, setFlipped] = useState(false);
   const [touched, setTouched] = useState(false);
   const [arrived, setArrived] = useState(() => Date.now() >= NEW_YEAR_MS);
+  const { launch, playing } = useSound();
+
+  // В полночь — салют. А после полуночи он приветствует каждого, кто открыл открытку
+  useEffect(() => {
+    if (!arrived) return;
+    const id = window.setTimeout(launch, 900);
+    return () => window.clearTimeout(id);
+  }, [arrived, launch]);
 
   const flip = () => {
     setFlipped((value) => !value);
     setTouched(true);
+  };
+
+  const celebrate = () => {
+    // На телефоне кнопка ниже открытки: поднимаемся к небу, чтобы увидеть залп
+    if (window.scrollY > 60) {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+    }
+    launch();
   };
 
   const wish = arrived ? "с праздником!" : "с наступающим!";
@@ -79,7 +100,7 @@ export default function Hero({ params }: { params: CardParams }) {
         <div className="text-center lg:col-start-1 lg:row-start-1 lg:self-end lg:text-left">
           <h1
             className={cn(
-              "rise font-script leading-[1.05]",
+              "rise font-script leading-[1.05] [text-shadow:0_2px_14px_rgba(2,24,49,0.55)]",
               longName
                 ? "text-[clamp(2rem,9.5vw,3.25rem)] lg:text-[clamp(2.5rem,4vw,3.75rem)]"
                 : "text-[clamp(2.25rem,11vw,3.75rem)] lg:text-[clamp(3rem,4.8vw,4.5rem)]",
@@ -91,7 +112,7 @@ export default function Hero({ params }: { params: CardParams }) {
             </span>
           </h1>
           <p
-            className="rise mx-auto mt-5 max-w-md text-lg leading-relaxed text-pretty text-paper/85 lg:mx-0"
+            className="rise mx-auto mt-5 max-w-md text-lg leading-relaxed text-pretty text-paper/85 [text-shadow:0_1px_8px_rgba(2,24,49,0.6)] lg:mx-0"
             style={{ animationDelay: "0.12s" }}
           >
             Это открытка, и&nbsp;её можно перевернуть: на&nbsp;обороте — пожелание.
@@ -139,10 +160,37 @@ export default function Hero({ params }: { params: CardParams }) {
             </a>
           </div>
 
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+            <MusicButton />
+            <button
+              type="button"
+              onClick={celebrate}
+              className="inline-flex min-h-12 items-center gap-2 rounded-full px-4 py-2.5 font-medium text-paper ring-1 ring-paper/45 ring-inset transition duration-200 hover:bg-paper/10 active:scale-[0.97]"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+              </svg>
+              Запустить салют
+            </button>
+          </div>
+
+          {playing && <p className="mt-3 text-sm text-paper/80">♪ Играет {SONG_TITLE}</p>}
+
           <Countdown className="mt-10" onArrive={() => setArrived(true)} />
         </div>
       </div>
 
+      <Fireworks />
       <Snow front className="z-20" />
     </section>
   );

@@ -1,7 +1,8 @@
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { LIMITS, MESSAGE, buildLink, greetingLine } from "../lib/card";
+import { Fragment, type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { LIMITS, TONES, type ToneId, buildLink, greetingLine, messageOf } from "../lib/card";
 
 const FROM_KEY = "ny2027-from";
+const SHARE_TEXT = "С Новым годом! Тебе открытка:";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -29,6 +30,12 @@ async function copyText(text: string): Promise<boolean> {
 const FIELD =
   "mt-2 block w-full rounded-xl border-0 bg-paper px-4 py-3 text-[1.0625rem] text-coal placeholder:text-coal/50";
 
+const CHIP =
+  "inline-flex min-h-10 items-center rounded-full px-4 py-2 text-sm font-medium ring-1 ring-paper/50 ring-inset transition-colors hover:bg-paper/10 peer-checked:bg-paper peer-checked:text-berry-deep peer-checked:ring-paper peer-checked:hover:bg-paper peer-focus-visible:ring-2 peer-focus-visible:ring-lamp";
+
+const LINK =
+  "rounded-sm py-2 font-medium underline decoration-paper/45 decoration-1 underline-offset-[6px] transition-colors hover:decoration-lamp";
+
 export default function Share() {
   const id = useId();
   const [to, setTo] = useState("");
@@ -40,13 +47,30 @@ export default function Share() {
     }
   });
   const [ps, setPs] = useState("");
+  const [tone, setTone] = useState<ToneId>("all");
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [copiedOnce, setCopiedOnce] = useState(false);
   const toRef = useRef<HTMLInputElement>(null);
   const linkRef = useRef<HTMLInputElement>(null);
 
-  const link = useMemo(() => buildLink({ to, from, ps }), [to, from, ps]);
+  const link = useMemo(() => buildLink({ to, from, ps, tone }), [to, from, ps, tone]);
+  const encoded = encodeURIComponent(link);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const quick = [
+    {
+      name: "Telegram",
+      href: `https://t.me/share/url?url=${encoded}&text=${encodeURIComponent(SHARE_TEXT)}`,
+    },
+    {
+      name: "WhatsApp",
+      href: `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${link}`)}`,
+    },
+    {
+      name: "ВКонтакте",
+      href: `https://vk.com/share.php?url=${encoded}&title=${encodeURIComponent("С Новым 2027 годом!")}`,
+    },
+  ];
 
   const name = to.replace(/\s+/g, " ").trim();
   const signature = from.replace(/\s+/g, " ").trim();
@@ -80,7 +104,7 @@ export default function Share() {
 
   const onShare = async () => {
     try {
-      await navigator.share({ title: "С Новым годом!", text: "Новогодняя открытка", url: link });
+      await navigator.share({ title: "С Новым годом!", text: SHARE_TEXT, url: link });
     } catch {
       /* человек передумал делиться */
     }
@@ -117,6 +141,25 @@ export default function Share() {
           </p>
 
           <form id={`${id}-form`} onSubmit={onSubmit} className="mt-10 max-w-md space-y-6">
+            <fieldset>
+              <legend className="font-medium">Текст пожелания</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {TONES.map((item) => (
+                  <label key={item.id} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="tone"
+                      value={item.id}
+                      checked={tone === item.id}
+                      onChange={() => setTone(item.id)}
+                      className="peer sr-only"
+                    />
+                    <span className={CHIP}>{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div>
               <label htmlFor={`${id}-to`} className="font-medium">
                 Кому
@@ -192,7 +235,7 @@ export default function Share() {
             </p>
             <div className="mt-4 font-script">
               <p className="text-[1.75rem] leading-[1.1] break-words">{greetingLine(name)}</p>
-              <p className="mt-2 text-[1.3125rem] leading-[1.3]">{MESSAGE}</p>
+              <p className="mt-2 text-[1.3125rem] leading-[1.3]">{messageOf(tone)}</p>
               {note && (
                 <p className="mt-2 text-[1.1875rem] leading-[1.28] break-words">P.&nbsp;S. {note}</p>
               )}
@@ -254,12 +297,7 @@ export default function Share() {
                 </button>
               )}
 
-              <a
-                href={link}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-sm py-2 font-medium underline decoration-paper/45 decoration-1 underline-offset-[6px] transition-colors hover:decoration-lamp"
-              >
+              <a href={link} target="_blank" rel="noreferrer" className={LINK}>
                 Посмотреть
               </a>
             </div>
@@ -270,12 +308,20 @@ export default function Share() {
                 "Не получилось скопировать автоматически. Ссылка выделена — скопируйте её вручную."}
             </p>
 
+            <p className="mt-2 text-sm text-paper/90">
+              Или отправьте сразу:{" "}
+              {quick.map((item, i) => (
+                <Fragment key={item.name}>
+                  {i > 0 && " · "}
+                  <a href={item.href} target="_blank" rel="noopener noreferrer" className={LINK}>
+                    {item.name}
+                  </a>
+                </Fragment>
+              ))}
+            </p>
+
             {copiedOnce && (
-              <button
-                type="button"
-                onClick={next}
-                className="mt-1 rounded-sm py-2 text-left font-medium underline decoration-paper/45 decoration-1 underline-offset-[6px] transition-colors hover:decoration-lamp"
-              >
+              <button type="button" onClick={next} className={`mt-2 text-left ${LINK}`}>
                 Подписать открытку для следующего
               </button>
             )}

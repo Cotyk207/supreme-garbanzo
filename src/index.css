@@ -389,6 +389,22 @@
   animation: twinkle 3s ease-in-out infinite;
 }
 
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Столбики «музыка играет» */
+.eq-bar {
+  transform-origin: 50% 100%;
+  animation: eq 0.9s ease-in-out infinite;
+}
+
 @keyframes leaf-tear {
   0% {
     opacity: 1;
