@@ -36,6 +36,42 @@ const CHIP =
 const LINK =
   "rounded-sm py-2 font-medium underline decoration-paper/45 decoration-1 underline-offset-[6px] transition-colors hover:decoration-lamp";
 
+/** Телефон или планшет: мессенджеры там живут в приложениях, а не в браузере */
+function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  // iPad с iPadOS притворяется компьютером — узнаём его по сенсорному экрану
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+const APP_FALLBACK_MS = 2000;
+
+/**
+ * Ссылка ведёт прямо в приложение. Если оно не открылось (его нет или человек отказался),
+ * через пару секунд показываем веб-версию мессенджера.
+ */
+function openWebIfAppDidNotOpen(webUrl: string): void {
+  let appOpened = false;
+  const mark = () => {
+    appOpened = true;
+  };
+  document.addEventListener("visibilitychange", mark);
+  window.addEventListener("pagehide", mark);
+  window.setTimeout(() => {
+    document.removeEventListener("visibilitychange", mark);
+    window.removeEventListener("pagehide", mark);
+    if (!appOpened && document.visibilityState === "visible") window.location.assign(webUrl);
+  }, APP_FALLBACK_MS);
+}
+
+type Quick =
+  /** Приложение с готовым текстом; веб-версия — на случай, если приложение не открылось */
+  | { name: string; kind: "app"; app: string; web: string }
+  /** Системное меню «Поделиться»: в нём выбирают ВКонтакте и получателя сообщения */
+  | { name: string; kind: "share" }
+  /** Страница в браузере — на компьютере и там, где нет меню «Поделиться» */
+  | { name: string; kind: "web"; href: string };
+
 export default function Share() {
   const id = useId();
   const [to, setTo] = useState("");
@@ -57,19 +93,24 @@ export default function Share() {
   const encoded = encodeURIComponent(link);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  const quick = [
-    {
-      name: "Telegram",
-      href: `https://t.me/share/url?url=${encoded}&text=${encodeURIComponent(SHARE_TEXT)}`,
-    },
-    {
-      name: "WhatsApp",
-      href: `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${link}`)}`,
-    },
-    {
-      name: "ВКонтакте",
-      href: `https://vk.com/share.php?url=${encoded}&title=${encodeURIComponent("С Новым 2027 годом!")}`,
-    },
+  // На телефоне ведём прямо в приложения, чтобы не открывался браузер.
+  // У ВКонтакте ссылки на отправку сообщения нет — его выбирают в системном меню «Поделиться».
+  const mobile = isMobileDevice();
+  const vkViaShare = mobile && canShare;
+  const text = encodeURIComponent(SHARE_TEXT);
+  const message = encodeURIComponent(`${SHARE_TEXT} ${link}`);
+  const telegramWeb = `https://t.me/share/url?url=${encoded}&text=${text}`;
+  const whatsappWeb = `https://wa.me/?text=${message}`;
+  const vkWeb = `https://vk.com/share.php?url=${encoded}&title=${encodeURIComponent("С Новым 2027 годом!")}`;
+
+  const quick: Quick[] = [
+    mobile
+      ? { name: "Telegram", kind: "app", app: `tg://msg_url?url=${encoded}&text=${text}`, web: telegramWeb }
+      : { name: "Telegram", kind: "web", href: telegramWeb },
+    mobile
+      ? { name: "WhatsApp", kind: "app", app: `whatsapp://send?text=${message}`, web: whatsappWeb }
+      : { name: "WhatsApp", kind: "web", href: whatsappWeb },
+    vkViaShare ? { name: "ВКонтакте", kind: "share" } : { name: "ВКонтакте", kind: "web", href: vkWeb },
   ];
 
   const name = to.replace(/\s+/g, " ").trim();
@@ -313,11 +354,33 @@ export default function Share() {
               {quick.map((item, i) => (
                 <Fragment key={item.name}>
                   {i > 0 && " · "}
-                  <a href={item.href} target="_blank" rel="noopener noreferrer" className={LINK}>
-                    {item.name}
-                  </a>
+                  {item.kind === "share" ? (
+                    <button
+                      type="button"
+                      onClick={onShare}
+                      title="Откроется меню «Поделиться» — выберите в нём ВКонтакте"
+                      className={LINK}
+                    >
+                      {item.name}
+                    </button>
+                  ) : item.kind === "app" ? (
+                    <a href={item.app} onClick={() => openWebIfAppDidNotOpen(item.web)} className={LINK}>
+                      {item.name}
+                    </a>
+                  ) : (
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" className={LINK}>
+                      {item.name}
+                    </a>
+                  )}
                 </Fragment>
               ))}
+            </p>
+
+            <p className="mt-1 text-sm text-paper/75">
+              {mobile
+                ? "Telegram и WhatsApp откроются приложением с готовым текстом — выберите, кому отправить."
+                : "Откроется мессенджер с готовым текстом — выберите, кому отправить."}
+              {vkViaShare && " ВКонтакте — через меню «Поделиться»."}
             </p>
 
             {copiedOnce && (
