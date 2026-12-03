@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import cardArt from "../assets/card.jpg";
-import { type CardParams, MESSAGE, greetingLine } from "../lib/card";
+import { type CardParams, greetingLine, messageOf } from "../lib/card";
 import { cn } from "../utils/cn";
 
 type Props = {
@@ -119,7 +119,7 @@ export default function Postcard({ params, flipped, hint, onFlip }: Props) {
       alive = false;
       observer.disconnect();
     };
-  }, [params.to, params.from, params.ps]);
+  }, [params.to, params.from, params.ps, params.tone]);
 
   return (
     <div className="card-size">
@@ -172,7 +172,7 @@ export default function Postcard({ params, flipped, hint, onFlip }: Props) {
             {/* Без постскриптума и длинного обращения места больше — почерк крупнее */}
             <div className={cn("pc-letter", !params.ps && params.to.length <= 12 && "is-roomy")}>
               <p className="pc-greet">{greetingLine(params.to)}</p>
-              <p className="pc-msg">{MESSAGE}</p>
+              <p className="pc-msg">{messageOf(params.tone)}</p>
               {params.ps && <p className="pc-ps">P.&nbsp;S. {params.ps}</p>}
             </div>
 
