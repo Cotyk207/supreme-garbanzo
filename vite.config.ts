@@ -20,6 +20,9 @@ export default defineConfig({
     },
   },
   build: {
+    // Собранный сайт кладём в docs/ — из этой папки GitHub Pages
+    // раздаёт сайт (Settings → Pages → Deploy from a branch → /docs).
+    outDir: "docs",
     // Картинка открытки (~190 КБ) встраивается в HTML:
     // на выходе получается один самодостаточный index.html.
     assetsInlineLimit: 1024 * 1024,
